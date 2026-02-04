@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚘 Parking Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 0;
+            text-align: center;
+        }
+        h1 {
+            color: #333;
+            padding: 20px;
+        }
+        h2 {
+            color: #333;
+            margin-top: 20px;
+        }
+        #parking-slots {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin: 20px;
+        }
+        .slot {
+            display: inline-block;
+            width: 100px;
+            height: 100px;
+            margin: 10px;
+            text-align: center;
+            line-height: 100px;
+            border-radius: 10px;
+            font-size: 18px;
+            color: white;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+        .free { background-color: #28a745; }
+        .occupied { background-color: #dc3545; }
+        table {
+            margin: 20px auto;
+            width: 80%;
+            border-collapse: collapse;
+            background-color: white;
+        }
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+        th {
+            background-color: #333;
+            color: white;
+        }
+        form {
+            margin: 20px;
+        }
+        input {
+            padding: 10px;
+            font-size: 16px;
+            width: 200px;
+            margin-right: 10px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <h1>🚘 Parking Slot Dashboard</h1>
+
+    <div id="parking-slots">
+        <!-- Parking slots will be dynamically added here -->
+    </div>
+
+    <h2>Vehicles Currently Parked</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Number Plate</th>
+                <th>Entry Time</th>
+                <th>Exit Time</th>
+                <th>Fee</th>
+            </tr>
+        </thead>
+        <tbody id="vehicle-list">
+            <!-- Vehicle details will be dynamically added here -->
+        </tbody>
+    </table>
+
+    <h2>Register Vehicle Entry</h2>
+    <form id="entry-form">
+        <input type="text" id="entry-plate" placeholder="Enter Plate Number" required>
+        <button type="submit">Register Entry</button>
+    </form>
+
+    <h2>Register Vehicle Exit</h2>
+    <form id="exit-form">
+        <input type="text" id="exit-plate" placeholder="Enter Plate Number" required>
+        <button type="submit">Register Exit</button>
+    </form>
+
+    <script>
+        // Fetch and update parking slots and vehicle information
+        window.onload = function() {
+            fetchSlots();
+            fetchVehicles();
+        };
+
+        function fetchSlots() {
+            fetch('/api/get_slots')
+                .then(response => response.json())
+                .then(data => {
+                    let slotsContainer = document.getElementById('parking-slots');
+                    slotsContainer.innerHTML = ''; // Clear previous slots
+                    data.slots.forEach(slot => {
+                        let slotElement = document.createElement('div');
+                        slotElement.classList.add('slot', slot.is_occupied ? 'occupied' : 'free');
+                        slotElement.innerText = `Slot ${slot.id}`;
+                        slotsContainer.appendChild(slotElement);
+                    });
+                });
+        }
+
+        function fetchVehicles() {
+            fetch('/api/get_vehicles')
+                .then(response => response.json())
+                .then(data => {
+                    let vehicleList = document.getElementById('vehicle-list');
+                    vehicleList.innerHTML = ''; // Clear previous entries
+                    data.vehicles.forEach(vehicle => {
+                        let row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${vehicle.number_plate}</td>
+                            <td>${vehicle.entry_time}</td>
+                            <td>${vehicle.exit_time || 'N/A'}</td>
+                            <td>${vehicle.fee || 'N/A'}</td>
+                        `;
+                        vehicleList.appendChild(row);
+                    });
+                });
+        }
+
+        // Handle vehicle entry
+        document.getElementById('entry-form').onsubmit = function(event) {
+            event.preventDefault();
+            const plate = document.getElementById('entry-plate').value;
+
+            fetch('/vehicle_entry', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ plate_number: plate })
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message);
+                fetchSlots(); // Refresh slots after entry
+                fetchVehicles(); // Refresh vehicles list
+            });
+        };
+
+        // Handle vehicle exit
+        document.getElementById('exit-form').onsubmit = function(event) {
+            event.preventDefault();
+            const plate = document.getElementById('exit-plate').value;
+
+            fetch('/vehicle_exit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ plate_number: plate })
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message);
+                fetchSlots(); // Refresh slots after exit
+                fetchVehicles(); // Refresh vehicles list
+            });
+        };
+    </script>
+</body>
+</html>
